@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Pikimov / AE Expression Generator</title>
+<style>
+body{font-family:sans-serif;padding:20px;}
+label{display:block;margin:5px 0 2px;}
+input, select{margin-bottom:10px;width:200px;}
+button{margin-top:10px;}
+textarea{width:100%;height:150px;margin-top:10px;font-family:monospace;}
+</style>
+</head>
+<body>
+
+<h2>AE/Pikimov Expression Generator</h2>
+
+<label>시작 프레임:</label>
+<input type="number" id="startFrame" value="10">
+
+<label>끝 프레임:</label>
+<input type="number" id="endFrame" value="40">
+
+<label>시작값 리스트 [X,Y]:</label>
+<input type="text" id="startValue" value="50,80">
+
+<label>끝값 리스트 [X,Y]:</label>
+<input type="text" id="endValue" value="150,200">
+
+<label>Elastic 강도 (Elastic 전용):</label>
+<input type="number" id="strength" value="1.5" step="0.1">
+
+<label>Easing 함수:</label>
+<select id="easing">
+  <option value="linear">linear</option>
+  <option value="easeInQuad">easeInQuad</option>
+  <option value="easeOutQuad">easeOutQuad</option>
+  <option value="easeInOutQuad">easeInOutQuad</option>
+  <option value="easeInCubic">easeInCubic</option>
+  <option value="easeOutCubic">easeOutCubic</option>
+  <option value="easeInOutCubic">easeInOutCubic</option>
+  <option value="easeInQuart">easeInQuart</option>
+  <option value="easeOutQuart">easeOutQuart</option>
+  <option value="easeInOutQuart">easeInOutQuart</option>
+  <option value="easeInQuint">easeInQuint</option>
+  <option value="easeOutQuint">easeOutQuint</option>
+  <option value="easeInOutQuint">easeInOutQuint</option>
+  <option value="easeInSine">easeInSine</option>
+  <option value="easeOutSine">easeOutSine</option>
+  <option value="easeInOutSine">easeInOutSine</option>
+  <option value="easeInExpo">easeInExpo</option>
+  <option value="easeOutExpo">easeOutExpo</option>
+  <option value="easeInOutExpo">easeInOutExpo</option>
+  <option value="easeInCirc">easeInCirc</option>
+  <option value="easeOutCirc">easeOutCirc</option>
+  <option value="easeInOutCirc">easeInOutCirc</option>
+  <option value="easeInElastic">easeInElastic</option>
+  <option value="easeOutElastic" selected>easeOutElastic</option>
+  <option value="easeInOutElastic">easeInOutElastic</option>
+</select>
+
+<button onclick="generateExpression()">표현식 생성</button>
+
+<textarea id="output" readonly></textarea>
+
+<script>
+// Easing 함수 템플릿 (Pikimov / JS 기반)
+const easingFuncs = {
+linear: 'u',
+easeInQuad: 'u*u',
+easeOutQuad: '1 - Math.pow(1-u,2)',
+easeInOutQuad: 'u<0.5 ? 2*u*u : 1-Math.pow(-2*u+2,2)/2',
+easeInCubic: 'u*u*u',
+easeOutCubic: '1-Math.pow(1-u,3)',
+easeInOutCubic: 'u<0.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2',
+easeInQuart: 'u*u*u*u',
+easeOutQuart: '1-Math.pow(1-u,4)',
+easeInOutQuart: 'u<0.5 ? 8*u*u*u*u : 1-Math.pow(-2*u+2,4)/2',
+easeInQuint: 'u*u*u*u*u',
+easeOutQuint: '1-Math.pow(1-u,5)',
+easeInOutQuint: 'u<0.5 ? 16*u*u*u*u*u : 1-Math.pow(-2*u+2,5)/2',
+easeInSine: '1-Math.cos(u*Math.PI/2)',
+easeOutSine: 'Math.sin(u*Math.PI/2)',
+easeInOutSine: '-0.5*(Math.cos(Math.PI*u)-1)',
+easeInExpo: 'Math.pow(2,10*(u-1))',
+easeOutExpo: '1-Math.pow(2,-10*u)',
+easeInOutExpo: 'u<0.5 ? Math.pow(2,20*u-10)/2 : (2-Math.pow(2,-20*u+10))/2',
+easeInCirc: '1-Math.sqrt(1-u*u)',
+easeOutCirc: 'Math.sqrt(1-Math.pow(u-1,2))',
+easeInOutCirc: 'u<0.5 ? (1-Math.sqrt(1-Math.pow(2*u,2)))/2 : (Math.sqrt(1-Math.pow(-2*u+2,2))+1)/2',
+easeInElastic: 'Math.pow(2,10*(u-1))*Math.sin((u*10-0.75)*2*Math.PI/3)',
+easeOutElastic: 'Math.pow(2,-10*u)*Math.sin((u*10-0.75)*2*Math.PI/3)+1',
+easeInOutElastic: 'u<0.5 ? 0.5*Math.pow(2,20*u-10)*Math.sin((20*u-11.25)*2*Math.PI/3) : 0.5*(Math.pow(2,-20*u+10)*Math.sin((20*u-11.25)*2*Math.PI/3)+2)'
+};
+
+function generateExpression(){
+  const f0 = parseFloat(document.getElementById('startFrame').value);
+  const f1 = parseFloat(document.getElementById('endFrame').value);
+
+  const a = document.getElementById('startValue').value.split(',').map(Number);
+  const b = document.getElementById('endValue').value.split(',').map(Number);
+
+  const s = parseFloat(document.getElementById('strength').value);
+  const easing = document.getElementById('easing').value;
+
+  let easingExpr = easingFuncs[easing];
+
+  // Elastic 강도 적용
+  if(easing.includes('Elastic')){
+    easingExpr = easingExpr.replace(/10/g, 10*s);
+  }
+
+  const expr = `
+f=timeToFrames(time);
+u=Math.max(0,Math.min(1,(f-${f0})/(${f1}-${f0})));
+e=${easingExpr};
+[${a[0]} + (${b[0]}-${a[0]})*e, ${a[1]} + (${b[1]}-${a[1]})*e];
+  `.trim();
+
+  document.getElementById('output').value = expr;
+}
+</script>
+
+</body>
+</html>
